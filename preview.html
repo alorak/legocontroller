@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Device Controller</title>
+<meta name="theme-color" content="#4c8dff">
+<meta name="application-name" content="LEGO Device Controller">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./img/favicon.svg">
+<link rel="apple-touch-icon" href="./img/icon-192.png">
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+
+<header>
+  <img class="app-logo" src="./img/favicon.svg" alt="">
+  <div class="app-title">
+    <h1 data-i18n="appTitle">Device Controller</h1>
+    <div class="sub" data-i18n="appSub">Bluetooth monitoring &amp; control panel</div>
+  </div>
+  <div class="spacer"></div>
+  <nav class="viewnav">
+    <button class="on" data-view="devices" data-i18n="navDevices">Devices</button>
+    <button data-view="pano" data-i18n="navDashboard">Dashboard</button>
+    <button data-view="pad" data-i18n="navPad">Pad</button>
+  </nav>
+  <div class="network-status" id="networkStatus" role="status" aria-live="polite" data-offline="false">
+    <span class="network-dot" aria-hidden="true"></span>
+    <span id="networkStatusText">Online</span>
+  </div>
+  <button class="btn ghost pwa-install" id="pwaInstallBtn" type="button" hidden>Install</button>
+  <div class="lang-switch" id="langSwitch">
+    <button class="lang-btn active" data-lang="en" onclick="setLang('en')">EN</button>
+    <button class="lang-btn" data-lang="tr" onclick="setLang('tr')">TR</button>
+  </div>
+  <button class="btn add-device-btn" onclick="openPicker()" data-i18n="btnAddDevice">+ Add Device</button>
+</header>
+
+<main>
+  <!-- ══ PANO EKRANI ══ -->
+  <section id="panoView" style="display:none">
+    <div class="panobar">
+      <div class="panotabs" id="panoTabs"></div>
+      <div class="spacer"></div>
+      <button class="btn ghost" data-pano="rename" data-i18n="btnEditPano">Edit</button>
+      <button class="btn ghost" data-pano="new" data-i18n="btnNewPano">+ New Dashboard</button>
+      <button class="btn" data-pano="addwidget" data-i18n="btnAddWidget">+ Widget</button>
+    </div>
+    <div id="panoGrid" class="panogrid"></div>
+    <div id="panoEmpty" class="empty" style="display:none">
+      <h2 data-i18n="emptyPanoTitle">This dashboard is empty</h2>
+      <p data-i18n="emptyPanoDesc">Add a live gauge or control button with “+ Widget”.</p>
+    </div>
+  </section>
+
+  <!-- ══ PAD (GAMEPAD) EKRANI ══ -->
+  <section id="padView" style="display:none">
+    <div class="pad-container">
+      <div class="pad-toolbar">
+        <div class="pad-toolbar-left">
+          <div class="pad-title-box">
+            <h2 data-i18n="padTitle">🎮 Gamepad Controller</h2>
+            <p id="padHintText" data-i18n="padHintPlay">Press buttons or keyboard keys to control.</p>
+          </div>
+          <span class="pad-mode-pill" id="padModePill">
+            <span class="dot"></span>
+            <span id="padModeText" data-i18n="padPlayMode">Play Mode</span>
+          </span>
+        </div>
+        <div class="pad-toolbar-right">
+          <button class="btn ghost" id="padToggleModeBtn" onclick="togglePadMode()" data-i18n="padBtnEditMode">✎ Edit Mode</button>
+          <button class="btn danger" id="padEStopBtn" onclick="padEmergencyStop()" data-i18n="padEStop">🛑 Emergency Stop</button>
+        </div>
+      </div>
+
+      <div class="gamepad-stage">
+        <div class="gamepad-shell" id="gamepadShell">
+          <!-- Sol Kanat: D-Pad -->
+          <div class="pad-wing left">
+            <div class="pad-well">
+              <div class="dpad-cross">
+                <button type="button" class="dpad-btn up" data-pad="up" title="Up (W / ↑)">
+                  <span class="arrow">▲</span>
+                  <span class="k-key">W / ↑</span>
+                  <span class="pad-btn-badge" id="badge_pad-up" style="display:none"></span>
+                </button>
+                <button type="button" class="dpad-btn down" data-pad="down" title="Down (S / ↓)">
+                  <span class="arrow">▼</span>
+                  <span class="k-key">S / ↓</span>
+                  <span class="pad-btn-badge" id="badge_pad-down" style="display:none"></span>
+                </button>
+                <button type="button" class="dpad-btn left" data-pad="left" title="Left (A / ←)">
+                  <span class="arrow">◀</span>
+                  <span class="k-key">A / ←</span>
+                  <span class="pad-btn-badge" id="badge_pad-left" style="display:none"></span>
+                </button>
+                <button type="button" class="dpad-btn right" data-pad="right" title="Right (D / →)">
+                  <span class="arrow">▶</span>
+                  <span class="k-key">D / →</span>
+                  <span class="pad-btn-badge" id="badge_pad-right" style="display:none"></span>
+                </button>
+                <div class="dpad-center-hub"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Orta Köprü -->
+          <div class="pad-center-bridge">
+            <div class="pad-logo-box">
+              <img src="./img/favicon.svg" alt="">
+              <span>BlockCode Pad</span>
+            </div>
+            <div class="pad-mid-btns">
+              <button type="button" class="pad-mid-btn" onclick="togglePadMode()" id="padMidSelectBtn">SELECT</button>
+              <button type="button" class="pad-mid-btn estop" onclick="padEmergencyStop()">STOP</button>
+            </div>
+            <div class="pad-status-info" id="padStatusInfo">
+              <span data-i18n="padKeyboardHint">Keyboard: Arrows / WASD &amp; I, J, K, L</span>
+            </div>
+          </div>
+
+          <!-- Sağ Kanat: 4 Renkli Aksiyon Butonları -->
+          <div class="pad-wing right">
+            <div class="pad-well">
+              <div class="action-cluster">
+                <!-- Sarı (Üst - Y / I) -->
+                <button type="button" class="pad-act-btn top" data-pad="act-top" title="Yellow (I)">
+                  <span class="let">Y</span>
+                  <span class="k-key">I</span>
+                  <span class="pad-btn-badge" id="badge_pad-act-top" style="display:none"></span>
+                </button>
+                <!-- Kırmızı (Sağ - B / L) -->
+                <button type="button" class="pad-act-btn right" data-pad="act-right" title="Red (L)">
+                  <span class="let">B</span>
+                  <span class="k-key">L</span>
+                  <span class="pad-btn-badge" id="badge_pad-act-right" style="display:none"></span>
+                </button>
+                <!-- Yeşil (Alt - A / K) -->
+                <button type="button" class="pad-act-btn bottom" data-pad="act-bottom" title="Green (K)">
+                  <span class="let">A</span>
+                  <span class="k-key">K</span>
+                  <span class="pad-btn-badge" id="badge_pad-act-bottom" style="display:none"></span>
+                </button>
+                <!-- Mavi (Sol - X / J) -->
+                <button type="button" class="pad-act-btn left" data-pad="act-left" title="Blue (J)">
+                  <span class="let">X</span>
+                  <span class="k-key">J</span>
+                  <span class="pad-btn-badge" id="badge_pad-act-left" style="display:none"></span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══ CİHAZ EKRANI ══ -->
+  <section id="devicesView">
+  <div id="empty" class="empty">
+    <h2 data-i18n="emptyDevicesTitle">No connected devices yet</h2>
+    <p data-i18n="emptyDevicesDesc">Connect to a LEGO device via Bluetooth using “Add Device”.</p>
+  </div>
+  <div id="workspace" class="workspace" style="display:none">
+    <aside class="devlist">
+      <h3 data-i18n="sidebarDevices">Devices</h3>
+      <div id="deviceList"></div>
+    </aside>
+    <div id="devices"></div>
+    <aside class="logpanel">
+      <div class="log-head">
+        <h3 data-i18n="sidebarLog">Log</h3>
+        <button class="log-collapse-btn" id="logCollapseBtn" title="Hide log" data-i18n-title="hideLog">›</button>
+      </div>
+      <div id="logPanel"></div>
+    </aside>
+  </div>
+  <button class="log-open-tab" id="logOpenBtn" title="Show log" data-i18n-title="showLog">
+    <span class="arrow">◀</span>
+    <span class="log-tab-text" data-i18n="sidebarLog">Log</span>
+  </button>
+  </section>
+</main>
+
+<!-- pano düzenleyici -->
+<div class="ov" id="panoModal">
+  <div class="modal" style="position:relative;max-width:440px">
+    <button class="x" onclick="closePanoModal()">✕</button>
+    <h2 id="panoModalTitle" data-i18n="newDashboard">New Dashboard</h2>
+    <div class="wf"><label data-i18n="dashboardName">Dashboard name</label>
+      <input type="text" id="pmName" maxlength="40" data-i18n-ph="dashboardNamePlaceholder" placeholder="e.g. Race dashboard"></div>
+    <div class="wf"><label data-i18n="tabColor">Tab color</label>
+      <div class="swatches" id="pmColors"></div></div>
+    <div class="row" style="margin-top:24px">
+      <button class="btn" id="pmSave" style="flex:1" data-i18n="save">Save</button>
+      <button class="btn ghost" onclick="closePanoModal()" data-i18n="cancel">Cancel</button>
+    </div>
+
+    <div class="pmdanger" id="pmDanger">
+      <button class="btn danger" id="pmDelete" style="width:100%" data-i18n="deleteDashboard">Delete dashboard</button>
+      <div class="pmconfirm" id="pmConfirm">
+        <p id="pmConfirmTxt">This dashboard and its <b id="pmCount">0</b> widgets will be permanently deleted. Are you sure?</p>
+        <div class="row">
+          <button class="btn danger" id="pmDeleteYes" style="flex:1" data-i18n="yesDelete">Yes, delete</button>
+          <button class="btn ghost" id="pmDeleteNo" data-i18n="cancel">Cancel</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- widget düzenleyici (Wizard) -->
+<div class="ov" id="widgetModal">
+  <div class="modal wizard-modal" style="position:relative">
+    <button class="x" onclick="closeWidgetModal()">✕</button>
+    <div class="wizard-header">
+      <h2 id="widgetModalTitle" style="margin:0 0 12px;font-size:22px" data-i18n="addWidget">Add Widget</h2>
+      <div class="wiz-stepper" id="wizStepper"></div>
+    </div>
+    <div class="wiz-body" id="wizBody"></div>
+    <div class="wiz-footer" id="wizFooter">
+      <button class="btn ghost" id="wizBtnCancel" onclick="closeWidgetModal()" data-i18n="cancel">Cancel</button>
+      <div style="display:flex;gap:10px;margin-left:auto">
+        <button class="btn ghost" id="wizBtnBack" style="display:none" data-i18n="back">‹ Back</button>
+        <button class="btn" id="wizBtnNext" data-i18n="next">Next ›</button>
+        <button class="btn" id="wizBtnSave" style="display:none" data-i18n="save">Save</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Pad Buton Aksiyon Modalı -->
+<div class="ov" id="padActionModal">
+  <div class="modal wizard-modal" style="position:relative;max-width:560px">
+    <button class="x" onclick="closePadModal()">✕</button>
+    <div class="wizard-header">
+      <h2 id="padModalTitle" style="margin:0 0 6px;font-size:20px" data-i18n="padActionModalTitle">Gamepad Button Action</h2>
+      <p class="hint" id="padModalSub" style="margin:0">Configure motor or device action for this button.</p>
+    </div>
+    <div class="wiz-body" id="padModalBody" style="padding:14px 0;display:flex;flex-direction:column;gap:14px">
+      <!-- Cihaz seçimi -->
+      <div class="pad-modal-row">
+        <label data-i18n="stepDevice">Target Device</label>
+        <div class="pad-opt-grid" id="padDevGrid"></div>
+      </div>
+      <!-- Port / motor seçimi -->
+      <div class="pad-modal-row" id="padPortRow" style="display:none">
+        <label data-i18n="stepSource">Port / Motor</label>
+        <div class="pad-opt-grid" id="padPortGrid"></div>
+      </div>
+      <!-- Aksiyon türü -->
+      <div class="pad-modal-row">
+        <label data-i18n="action">Action Type</label>
+        <div class="pad-opt-grid" id="padActionGrid"></div>
+      </div>
+      <!-- Parametreler -->
+      <div class="pad-modal-row" id="padParamsRow">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <div>
+            <label data-i18n="dirLabel">Direction</label>
+            <div style="display:flex;gap:6px;margin-top:4px" id="padDirGroup">
+              <button type="button" class="btn ghost active" data-pdir="CW" style="flex:1">Sağa ↻</button>
+              <button type="button" class="btn ghost" data-pdir="CCW" style="flex:1">Sola ↺</button>
+            </div>
+          </div>
+          <div>
+            <label data-i18n="speedLabel">Speed</label>
+            <div style="display:flex;gap:4px;margin-top:4px" id="padSpeedPresets">
+              <button type="button" class="matrix-preset-btn" data-pspd="25">%25</button>
+              <button type="button" class="matrix-preset-btn" data-pspd="50">%50</button>
+              <button type="button" class="matrix-preset-btn active" data-pspd="75">%75</button>
+              <button type="button" class="matrix-preset-btn" data-pspd="100">%100</button>
+            </div>
+          </div>
+        </div>
+        <div style="margin-top:8px" id="padValueRow">
+          <label id="padValLabel">Value</label>
+          <input type="number" id="padValInput" step="0.1" min="0.1" value="1" style="width:100%;margin-top:4px">
+        </div>
+      </div>
+      <!-- Başlık -->
+      <div class="pad-modal-row">
+        <label data-i18n="title">Button Label (Optional)</label>
+        <input type="text" id="padTitleInput" maxlength="30" placeholder="e.g. Turn Right" style="width:100%">
+      </div>
+    </div>
+    <div class="wiz-footer" style="display:flex;align-items:center;justify-content:space-between;margin-top:14px">
+      <button class="btn danger" id="padBtnClear" onclick="clearPadButtonBinding()" style="display:none" data-i18n="padClearAction">✕ Clear Action</button>
+      <div style="display:flex;gap:10px;margin-left:auto">
+        <button class="btn ghost" onclick="closePadModal()" data-i18n="cancel">Cancel</button>
+        <button class="btn" id="padBtnSave" onclick="savePadModal()" data-i18n="save">✓ Save</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="ov" id="picker">
+  <div class="modal" style="position:relative">
+    <button class="x" onclick="closePicker()">✕</button>
+    <h2 data-i18n="pickerTitle">Select Device Type</h2>
+    <div class="grid" id="devGrid"></div>
+  </div>
+</div>
+
+<div class="pwa-toast" id="pwaUpdateToast" role="status" aria-live="polite" hidden>
+  <div>
+    <strong id="pwaUpdateTitle">New version available</strong>
+    <div id="pwaUpdateText">Refresh to use the latest version.</div>
+  </div>
+  <button class="btn" id="pwaReloadBtn" type="button">Refresh</button>
+</div>
+<script src="./mock.js"></script>
+<script src="./js/i18n.js" defer></script>
+<script src="./js/ui-preferences.js" defer></script>
+<script src="./js/protocol-controller.js" defer></script>
+<script src="./js/device-ui.js" defer></script>
+<script src="./js/bluetooth-devices.js" defer></script>
+<script src="./js/protocol-lwp3.js" defer></script>
+<script src="./js/hub-ui.js" defer></script>
+<script src="./js/protocol-spike.js" defer></script>
+<script src="./js/dashboard.js" defer></script>
+<script src="./js/gamepad.js" defer></script>
+<script src="./js/bootstrap.js" defer></script>
+</body>
+</html>
