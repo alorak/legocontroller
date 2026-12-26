@@ -1,4 +1,4 @@
-const CACHE_NAME='legocontroller-offline-v6';
+const CACHE_NAME='legocontroller-offline-v7';
 const BLOCKCODE_ORIGIN='https://blockcode.alorak.com';
 const APP_SHELL=[
   "./",

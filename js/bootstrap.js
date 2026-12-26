@@ -2,18 +2,39 @@
 const BLOCKCODE_IMAGE_BASE = 'https://blockcode.alorak.com/img/';
 window.addEventListener('error', event => {
   const img = event.target;
-  if(!(img instanceof HTMLImageElement) || img.dataset.blockcodeFallback === '1') return;
+  // Yedek adres yereldir ve aşağıdaki koşula takılmaz; bu yüzden döngü olmaz.
+  // Eski "bir kez" bayrağı, aynı <img> sonradan başka bir uzak görsele
+  // geçirildiğinde (slot kartı ikonu gibi) yedeği engelleyip kırık resim bırakıyordu.
+  if(!(img instanceof HTMLImageElement)) return;
   if(!img.src.startsWith(BLOCKCODE_IMAGE_BASE)) return;
   try{
     const file = new URL(img.src).pathname.split('/').pop() || '';
     if(!file.toLowerCase().endsWith('.png')) return;
-    img.dataset.blockcodeFallback = '1';
     const fallbackFile = file === 'remote_controller_icon.png'
       ? 'remote-controller.svg'
       : file.replace(/\.png$/i, '.svg');
     img.src = './img/' + fallbackFile;
   }catch(e){}
 }, true);
+
+/* Açık pencereler: Esc ve arka plana tıklama kapatır (kendi ✕ düğmesiyle aynı yol). */
+function closeTopOverlay(ov){
+  const x = ov && ov.querySelector('.modal > .x');
+  if(x) x.click(); else if(ov) ov.classList.remove('on');
+}
+document.addEventListener('keydown', e => {
+  if(e.key !== 'Escape') return;
+  const open = [...document.querySelectorAll('.ov.on')];
+  if(open.length) closeTopOverlay(open[open.length - 1]);
+});
+document.querySelectorAll('.ov').forEach(ov => {
+  let downOnBackdrop = false;
+  ov.addEventListener('pointerdown', e => { downOnBackdrop = e.target === ov; });
+  ov.addEventListener('click', e => {
+    if(e.target === ov && downOnBackdrop) closeTopOverlay(ov);
+    downOnBackdrop = false;
+  });
+});
 
 /* ── Başlat ───────────────────────────────────────────────────────────── */
 applyLogCollapse(isLogCollapsed());

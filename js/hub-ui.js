@@ -82,11 +82,12 @@ function hubStageHTML(d, type){
           </div>
         </div>
       </div>
+      <div class="remote-led-title">${t('remoteLedColor')}</div>
       <div class="remote-led-picker" id="remoteLedPicker_${d.id}">
         ${[['off','#444'],['pink','#ff69b4'],['purple','#9b59b6'],['blue','#2465d6'],
            ['light_blue','#4dbeea'],['cyan','#00857d'],['green','#00a831'],['yellow','#ffc90f'],
            ['orange','#ff8c00'],['red','#d93025'],['white','#f0f0f0']]
-          .map(([name,hex])=>`<button class="rled-swatch" style="background:${hex}" data-led-color="${name}" title="${name}"></button>`).join('')}
+          .map(([name,hex])=>`<button type="button" class="rled-swatch" style="background:${hex}" data-led-color="${name}" title="${name}" aria-label="${name}"></button>`).join('')}
       </div>
     </div>`;
   }
@@ -142,7 +143,7 @@ function renderHubCard(d, type){
     <div class="body">
       <div class="gauge">
         <img src="${type.img}" style="width:104px;height:80px;object-fit:contain">
-        ${hubStageHTML(d, type)}
+        ${type.key === 'remote_controller' ? '' : hubStageHTML(d, type)}
         <div class="hub-bat-box">
           <span class="lbl">${t('battery')}</span>
           <b class="v-bat">–</b>
@@ -150,6 +151,9 @@ function renderHubCard(d, type){
         <div class="fw">${t('waitingInfo')}</div>
       </div>
       <div class="panel">
+        ${type.key === 'remote_controller' ? `
+          <p class="hint">${t('remoteControllerHint')}</p>
+          ${hubStageHTML(d, type)}` : ''}
         <p class="hint" ${type.key==='remote_controller' ? 'style="display:none"' : ''}>${t('hubHint')}</p>
         <div class="slotgrid" id="slotgrid_${d.id}" ${type.key==='remote_controller' ? 'style="display:none"' : ''}></div>
 
@@ -461,7 +465,7 @@ function paintHub(d){
     for(let i = 0; i < d.slotCount; i++) if((d.ports[i] || {}).kind != null) usedPorts++;
     let stateTxt = t('disconnected');
     if(d.device.gatt.connected){
-      stateTxt = usedPorts > 0
+      stateTxt = usedPorts > 0 && d.hasSlots
         ? `${t('connected')} · ${usedPorts} ${usedPorts > 1 ? t('portsPlural') : t('portSingular')}`
         : t('connected');
     }

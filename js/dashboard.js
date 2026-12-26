@@ -23,7 +23,7 @@ function panoLoad(){
   }catch(e){ console.warn('Pano okunamadı, sıfırdan başlanıyor:', e); }
 
   if(!pano.panolar.length){
-    pano.panolar = [{ id: uid(), name: 'Pano 1', widgets: [] }];
+    pano.panolar = [{ id: uid(), name: t('defaultPanoName') + ' 1', widgets: [] }];
   }
   if(!pano.panolar.some(p => p.id === pano.activeId)){
     pano.activeId = pano.panolar[0].id;
@@ -260,7 +260,7 @@ function openPanoModal(mode){
     mode === 'new' ? 'Yeni Pano' : 'Panoyu Düzenle';
   const nameEl = document.getElementById('pmName');
   nameEl.value = mode === 'new' ? '' : p.name;
-  nameEl.placeholder = mode === 'new' ? 'Pano ' + (pano.panolar.length + 1) : '';
+  nameEl.placeholder = mode === 'new' ? t('defaultPanoName') + ' ' + (pano.panolar.length + 1) : '';
   pmColor = mode === 'new'
     ? PANO_COLORS[pano.panolar.length % PANO_COLORS.length].key   // sırayla farklı renk
     : (p.color || 'blue');
@@ -287,7 +287,7 @@ function renderPmColors(){
     b.style.color       = c.strong;
     b.style.borderColor = c.key === pmColor ? c.strong : 'transparent';
     b.className = c.key === pmColor ? 'on' : '';
-    b.title = c.label;
+    b.title = t('color_' + c.key);
     b.onclick = () => { pmColor = c.key; renderPmColors(); };
     box.appendChild(b);
   }
@@ -415,16 +415,20 @@ function renderPano(){
   }
 
   // boş hücreler + altta bir satır daha — tıklayınca oraya widget eklenir
-  const rows = maxRow + 1;
+  // Altta bir satır daha: dolu satırlarda boş hücre varken yalnızca sürüklerken görünür
+  // (sabit 4-8 boş "+" kutusu kalabalık yapıyordu). Pano boşsa boş durum kutusu yeter.
+  let freeInRows = 0;
+  for(let y=0; y<maxRow; y++) for(let x=0; x<cols; x++) if(!taken.has(y + ':' + x)) freeInRows++;
+  const rows = p.widgets.length ? maxRow + 1 : 0;
   for(let y=0; y<rows; y++) for(let x=0; x<cols; x++){
     if(taken.has(y + ':' + x)) continue;
     const ph = document.createElement('button');
-    ph.className = 'wcell';
+    ph.className = (y === maxRow && freeInRows) ? 'wcell extra' : 'wcell';
     ph.style.gridColumn = (x + 1);
     ph.style.gridRow    = (y + 1);
     ph.dataset.cx = x; ph.dataset.cy = y;
     ph.innerHTML = '<span>+</span>';
-    ph.title = 'Buraya widget ekle';
+    ph.title = t('addWidgetHere');
     ph.onclick = () => openWidgetModal(null, { x, y });
     grid.appendChild(ph);
   }
@@ -540,6 +544,7 @@ function makeDraggable(el, w){
       if(Math.hypot(ev.clientX - dragState.startX, ev.clientY - dragState.startY) < 6) return;
       dragState.moved = true;
       el.classList.add('dragging');
+      dragState.grid.classList.add('is-dragging');
     }
     const cell = cellFromPoint(ev.clientX, ev.clientY);
     highlightCell(cell);
@@ -549,6 +554,7 @@ function makeDraggable(el, w){
     if(!dragState || dragState.w.id !== w.id) return;
     const moved = dragState.moved;
     el.classList.remove('dragging');
+    dragState.grid.classList.remove('is-dragging');
     highlightCell(null);
     const cell = moved ? cellFromPoint(ev.clientX, ev.clientY) : null;
     dragState = null;
@@ -557,7 +563,8 @@ function makeDraggable(el, w){
   el.addEventListener('pointerup', finish);
   el.addEventListener('pointercancel', () => {
     if(dragState && dragState.w.id === w.id){
-      el.classList.remove('dragging'); highlightCell(null); dragState = null;
+      el.classList.remove('dragging'); dragState.grid.classList.remove('is-dragging');
+      highlightCell(null); dragState = null;
     }
   });
 }
@@ -1114,7 +1121,7 @@ function renderWizardStepDevice(container, list){
         <img src="${icon}" alt="${d.name}">
         <div class="wiz-dev-info">
           <div class="wiz-dev-name">${d.name}</div>
-          <div class="wiz-dev-type">${typeLbl}</div>
+          ${typeLbl && typeLbl !== d.name ? `<div class="wiz-dev-type">${typeLbl}</div>` : ''}
         </div>
       </div>
       <div class="wiz-dev-foot">
@@ -1555,7 +1562,7 @@ function renderWizardStepStyle(container){
     b.style.color       = c.key === 'none' ? 'var(--muted)' : c.strong;
     b.style.borderColor = c.key === wizardState.color ? (c.key === 'none' ? 'var(--muted)' : c.strong) : 'var(--line)';
     b.className = c.key === wizardState.color ? 'on' : '';
-    b.title = c.label;
+    b.title = t('color_' + c.key);
     b.onclick = () => {
       wizardState.color = c.key;
       wfColor = c.key;

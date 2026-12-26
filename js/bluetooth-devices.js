@@ -112,7 +112,7 @@ function reconcileDeviceType(d, info){
   const pickedLabel = d.typeInfo.label;
   d.type = realKey;
   d.typeInfo = realType;
-  if(wasFallback) d.name = realType.label;
+  if(wasFallback) d.name = deviceTypeLabel(realType);
 
   // liste satırını ve kartı yerinde yenile (sıra bozulmasın)
   const wasSelected = selectedId === d.id;
@@ -162,7 +162,8 @@ async function connect(type){
       if(disconnectedSameType.length === 1){
         existing = disconnectedSameType[0];
       }else if(disconnectedSameType.length > 1){
-        const nameMatch = disconnectedSameType.find(x => x.name === (device.name || type.label));
+        const nameMatch = disconnectedSameType.find(x => x.name === (device.name || type.label) ||
+                                                         x.name === deviceTypeLabel(type));
         existing = nameMatch || disconnectedSameType[0];
       }
     }
@@ -237,7 +238,7 @@ async function connect(type){
           for(const w of pan.widgets){
             if(w.deviceId === existing.id){
               w.deviceId = device.id;
-              w.deviceName = device.name || type.label;
+              w.deviceName = device.name || deviceTypeLabel(type);
               touched = true;
             }
           }
@@ -247,7 +248,8 @@ async function connect(type){
     }
 
     const d = {
-      id: device.id, name: device.name || type.label, type: type.key, typeInfo: type,
+      // Reklam adı yoksa seçili dildeki tip adı (TR arayüzde "Double Motor" yerine "Çift Motor")
+      id: device.id, name: device.name || deviceTypeLabel(type), type: type.key, typeInfo: type,
       device, server, char, notif,
       masks: [], selectedMask: MotorBits.Left, speed: 50, jogging: false, rawLog: false,
       state:{ battery:null, usbPower:null, motors:{}, color:null, controller:null, button:null },
@@ -487,8 +489,16 @@ function selectTarget(key){
   const devId = String(key).split('#')[0];
   document.querySelectorAll('#devices .card').forEach(el =>
     el.classList.toggle('on', el.dataset.key === key));
-  document.querySelectorAll('#deviceList .devitem').forEach(el =>
-    el.classList.toggle('on', el.dataset.key === key));
+  document.querySelectorAll('#deviceList .devitem').forEach(el => {
+    const on = el.dataset.key === key;
+    el.classList.toggle('on', on);
+    if(on && window.matchMedia('(max-width:820px)').matches){
+      const list = document.getElementById('deviceList');
+      const l = el.offsetLeft - list.offsetLeft, r = l + el.offsetWidth;
+      if(l < list.scrollLeft || r > list.scrollLeft + list.clientWidth)
+        list.scrollTo({ left: Math.max(0, l - 12), behavior: 'smooth' });
+    }
+  });
   document.querySelectorAll('.hub-port-pill[data-hport]').forEach(el => {
     const card = el.closest('.card');
     el.classList.toggle('active', !!(card && card.dataset.key && key === `${card.dataset.key}#${el.dataset.hport}`));
